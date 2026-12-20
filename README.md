@@ -225,8 +225,8 @@ make evm-test
 Compile the isolated SP1 guest ELFs once (`sp1up` installed), or point to prebuilt ELFs via `SP1_ELF_UNPATCHED` / `SP1_ELF_PRECOMPILED`:
 ```bash
 # Compile unpatched (pure RISC-V ALU) and precompile-accelerated SP1 guests
-(cd runners/sp1-runner/guest-unpatched && cargo prove build --release)
-(cd runners/sp1-runner/guest-precompiled && cargo prove build --release)
+(cd runners/sp1-runner/guest-unpatched && cargo prove build)
+(cd runners/sp1-runner/guest-precompiled && cargo prove build)
 
 # Stage A (ExecOnly): isolate C_user, C_predicate, C_padded, shards & T_exec
 cargo run --release -p sp1-runner -- \

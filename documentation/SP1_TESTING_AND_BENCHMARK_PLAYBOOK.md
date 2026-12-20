@@ -57,8 +57,8 @@ Building once upfront avoids recompiling inside benchmark loops and keeps `/usr/
 
 Compile both in release mode:
 ```bash
-(cd runners/sp1-runner/guest-unpatched && cargo prove build --release)
-(cd runners/sp1-runner/guest-precompiled && cargo prove build --release)
+(cd runners/sp1-runner/guest-unpatched && cargo prove build)
+(cd runners/sp1-runner/guest-precompiled && cargo prove build)
 ```
 
 Verify both ELFs exist at the default paths `elf.rs` resolves:
@@ -292,7 +292,7 @@ Open the generated PNGs in `results/figures/sp1_real/` (vector PDFs are ready fo
 
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
-| `Failed to read SP1 Unpatched guest ELF at '...'` | Guest ELF not built yet, or built to a different `target/` path. | Run `cargo prove build --release` inside `guest-unpatched/` and `guest-precompiled/`, or export `SP1_ELF_UNPATCHED` / `SP1_ELF_PRECOMPILED`. |
+| `Failed to read SP1 Unpatched guest ELF at '...'` | Guest ELF not built yet, or built to a different `target/` path. | Run `cargo prove build` inside `guest-unpatched/` and `guest-precompiled/`, or export `SP1_ELF_UNPATCHED` / `SP1_ELF_PRECOMPILED`. |
 | `peak_rss_mb` is `0.0` in CSV | `sp1-runner` does not self-report OS RSS; `/usr/bin/time -l` measures it externally. | Use the `run_sp1_core_measured` wrapper in Section 3.1. |
 | `Graph 5 requires rows with peak_rss_mb > 0` | CSV only contains raw `sp1-runner` rows without `/usr/bin/time -l` RSS values. | Re-run Stage B via `run_sp1_core_measured` so `peak_rss_mb` is populated. |
 | `SP1 network prover requires NETWORK_PRIVATE_KEY or SP1_PRIVATE_KEY` | `SP1_PROVER=network` set without credentials. | Export `SP1_PRIVATE_KEY` (or use `SP1_PROVER=mock` for free dry-runs). |

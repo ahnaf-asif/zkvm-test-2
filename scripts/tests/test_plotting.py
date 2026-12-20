@@ -38,6 +38,12 @@ from plotting.graphs_scaling import (  # noqa: E402
     plot_graph_3_prover_latency,
     plot_graph_4_bit_width_sensitivity,
 )
+from plotting.record_row import (  # noqa: E402
+    OOM_FALLBACK_MB,
+    append_measured_row,
+    parse_args as parse_record_args,
+    parse_peak_rss_mb,
+)
 from plotting.style import (  # noqa: E402
     create_subplots,
     finalize_figure,
@@ -193,6 +199,42 @@ class TestPlottingLayer(unittest.TestCase):
             self.assertEqual(result.returncode, 0, f"CLI failed:\n{result.stderr}")
             for gid in (3, 4, 5, 6):
                 self.assertTrue((out_dir / f"{GRAPH_FILENAMES[gid]}.png").exists())
+
+    def test_record_row_parses_macos_linux_rss_and_synthesizes_oom(self) -> None:
+        macos_sample = "  1073741824  maximum resident set size\n"
+        linux_sample = "\tMaximum resident set size (kbytes): 2097152\n"
+        self.assertAlmostEqual(parse_peak_rss_mb(macos_sample), 1024.0)
+        self.assertAlmostEqual(parse_peak_rss_mb(linux_sample), 2048.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            missing_json = tmp_dir / "killed.json"
+            mem_log = tmp_dir / "mem.log"
+            csv_out = tmp_dir / "out.csv"
+            mem_log.write_text(macos_sample)
+
+            args = parse_record_args(
+                [
+                    "--json-in",
+                    str(missing_json),
+                    "--mem-log",
+                    str(mem_log),
+                    "--csv-out",
+                    str(csv_out),
+                    "--exit-code",
+                    "137",
+                    "--workload",
+                    "w4a",
+                    "--batch-n",
+                    "64",
+                ]
+            )
+            row = append_measured_row(args)
+            self.assertEqual(row["workload"], "W4")
+            self.assertEqual(row["status"], "OOM")
+            self.assertEqual(row["peak_rss_mb"], OOM_FALLBACK_MB)
+            loaded = load_offchain_csv([csv_out])
+            self.assertEqual(len(filter_oom_rows(loaded)), 1)
 
 
 if __name__ == "__main__":

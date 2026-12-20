@@ -97,7 +97,7 @@ pub fn load_elf_from_path(path: &Path, variant: GuestVariant) -> Result<Elf, Str
     let bytes = fs::read(path).map_err(|err| {
         format!(
             "Failed to read SP1 {:?} guest ELF at '{}': {err}. \
-             Build it with `cargo prove build --release` inside `runners/sp1-runner/{}` \
+             Build it with `cargo prove build` inside `runners/sp1-runner/{}` \
              or set `{}` to the compiled ELF path.",
             variant,
             path.display(),
