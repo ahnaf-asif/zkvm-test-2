@@ -4299,6 +4299,7 @@ name = "sp1-runner"
 version = "0.1.0"
 dependencies = [
  "bench-common",
+ "bincode",
  "serde",
  "serde_json",
  "sp1-core-executor",

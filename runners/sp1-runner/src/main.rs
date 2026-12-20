@@ -1,6 +1,7 @@
 mod constants;
 mod elf;
 mod exec;
+mod prove;
 
 use std::process::ExitCode;
 
@@ -30,10 +31,8 @@ async fn run() -> Result<(), String> {
             exec::run_exec_only(&args, guest_elf, &payload).await?
         }
         ProvingMode::CoreProve => {
-            return Err(
-                "ProvingMode::CoreProve is not yet implemented for sp1-runner (tracked in Issue #2.3 / #11)"
-                    .to_string(),
-            );
+            let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
+            prove::run_core_prove(&args, guest_elf, &payload).await?
         }
         ProvingMode::SnarkWrapGroth16 | ProvingMode::SnarkWrapPlonk => {
             return Err(

@@ -131,27 +131,26 @@ pub fn build_exec_metrics(args: &RunnerCliArgs, outcome: &ExecOutcome) -> RunMet
     }
 }
 
-/// Executes `payload` inside SP1 in Stage A (`ExecOnly`) mode without generating a proof.
+/// Executes `payload` on any SP1 [`Prover`] implementation and returns the raw [`ExecOutcome`],
+/// verifying guest exit status and exact journal parity against `workloads-core`.
 ///
 /// # Errors
 ///
-/// Returns an error if SP1 guest execution fails, exits with a non-zero code, misses
-/// the predicate cycle-tracker report, or commits a journal differing from `workloads-core`.
-pub async fn run_exec_only(
-    args: &RunnerCliArgs,
+/// Returns an error if SP1 execution fails, exits with a non-zero code, misses the predicate
+/// cycle-tracker report, or commits a journal differing from `workloads-core`.
+pub async fn execute_guest<P: Prover>(
+    client: &P,
     elf: Elf,
     payload: &WorkloadPayload,
-) -> Result<RunMetrics, String> {
+) -> Result<ExecOutcome, String> {
     let mut stdin = SP1Stdin::new();
     stdin.write(payload);
-
-    let client = ProverClient::builder().light().build().await;
 
     let started = Instant::now();
     let (public_values, report) = client
         .execute(elf, stdin)
         .await
-        .map_err(|err| format!("SP1 ExecOnly execution failed: {err}"))?;
+        .map_err(|err| format!("SP1 guest execution failed: {err}"))?;
     let exec_ms = started.elapsed().as_secs_f64() * MILLISECONDS_PER_SECOND;
 
     if report.exit_code != GUEST_EXIT_SUCCESS {
@@ -176,15 +175,29 @@ pub async fn run_exec_only(
     let shard_height_limit = SP1CoreOpts::default().sharding_threshold.height_threshold;
     let (shards, cycles_padded) = compute_shard_metrics(cycles_user, shard_height_limit)?;
 
-    let outcome = ExecOutcome {
+    Ok(ExecOutcome {
         public_values: committed_bytes,
         cycles_user,
         cycles_predicate,
         cycles_padded,
         shards,
         exec_ms,
-    };
+    })
+}
 
+/// Executes `payload` inside SP1 in Stage A (`ExecOnly`) mode without generating a proof.
+///
+/// # Errors
+///
+/// Returns an error if SP1 guest execution fails, exits with a non-zero code, misses
+/// the predicate cycle-tracker report, or commits a journal differing from `workloads-core`.
+pub async fn run_exec_only(
+    args: &RunnerCliArgs,
+    elf: Elf,
+    payload: &WorkloadPayload,
+) -> Result<RunMetrics, String> {
+    let client = ProverClient::builder().light().build().await;
+    let outcome = execute_guest(&client, elf, payload).await?;
     Ok(build_exec_metrics(args, &outcome))
 }
 
