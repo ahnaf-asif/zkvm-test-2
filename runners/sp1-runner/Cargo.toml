@@ -9,3 +9,7 @@ workloads-core.workspace = true
 bench-common.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+bincode = "1.3"
+sp1-sdk = { version = "6.10.0", features = ["network", "profiling"] }
+sp1-core-executor = "6.10.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

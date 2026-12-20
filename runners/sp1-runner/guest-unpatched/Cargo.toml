@@ -7,7 +7,7 @@ edition = "2021"
 
 [dependencies]
 workloads-core = { path = "../../../crates/workloads-core" }
-# sp1-zkvm = "4.0" # Enabled when SP1 toolchain is active
+sp1-zkvm = "6.10.0"
 
 [profile.release]
 opt-level = 3
