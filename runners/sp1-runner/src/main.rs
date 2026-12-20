@@ -3,46 +3,40 @@ mod elf;
 mod exec;
 mod fixture;
 mod prove;
+mod status;
 mod wrap;
 
 use std::process::ExitCode;
 
 use bench_common::{ProvingMode, RunMetrics, RunnerCliArgs};
 
-fn emit_metrics(args: &RunnerCliArgs, metrics: &RunMetrics) -> Result<(), String> {
-    if let Some(ref json_path) = args.output_json {
-        metrics.write_json(json_path)?;
-    }
-    if let Some(ref csv_path) = args.output_csv {
-        metrics.append_csv(csv_path)?;
-    }
+async fn execute_mode(args: &RunnerCliArgs) -> Result<RunMetrics, String> {
+    let payload = args.load_or_generate_payload()?;
+    let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
 
-    let rendered = serde_json::to_string_pretty(metrics)
-        .map_err(|err| format!("Failed to format RunMetrics JSON for stdout: {err}"))?;
-    println!("{rendered}");
-    Ok(())
+    match args.mode {
+        ProvingMode::ExecOnly => exec::run_exec_only(args, guest_elf, &payload).await,
+        ProvingMode::CoreProve => prove::run_core_prove(args, guest_elf, &payload).await,
+        ProvingMode::SnarkWrapGroth16 | ProvingMode::SnarkWrapPlonk => {
+            wrap::run_snark_wrap(args, guest_elf, &payload).await
+        }
+    }
 }
 
 async fn run() -> Result<(), String> {
     let args = RunnerCliArgs::parse_from_env()?;
-    let payload = args.load_or_generate_payload()?;
 
-    let metrics = match args.mode {
-        ProvingMode::ExecOnly => {
-            let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
-            exec::run_exec_only(&args, guest_elf, &payload).await?
+    match execute_mode(&args).await {
+        Ok(metrics) => status::emit_metrics(&args, &metrics, true),
+        Err(err) => {
+            let failure_status = status::classify_error_status(&err);
+            let failure_metrics = status::build_failure_metrics(&args, failure_status);
+            if let Err(io_err) = status::emit_metrics(&args, &failure_metrics, false) {
+                eprintln!("sp1-runner warning: failed to record failure metrics: {io_err}");
+            }
+            Err(err)
         }
-        ProvingMode::CoreProve => {
-            let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
-            prove::run_core_prove(&args, guest_elf, &payload).await?
-        }
-        ProvingMode::SnarkWrapGroth16 | ProvingMode::SnarkWrapPlonk => {
-            let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
-            wrap::run_snark_wrap(&args, guest_elf, &payload).await?
-        }
-    };
-
-    emit_metrics(&args, &metrics)
+    }
 }
 
 #[tokio::main]

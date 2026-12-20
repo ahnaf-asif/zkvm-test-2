@@ -12,8 +12,29 @@ pub const CYCLE_TRACKER_PREDICATE_LABEL: &str = "predicate";
 /// `RunMetrics::status` value indicating successful execution.
 pub const STATUS_OK: &str = "OK";
 
+/// `RunMetrics::status` value indicating an execution, proving, or configuration failure.
+pub const STATUS_ERROR: &str = "ERROR";
+
+/// `RunMetrics::status` value indicating an out-of-memory failure.
+pub const STATUS_OOM: &str = "OOM";
+
+/// `RunMetrics::status` value indicating a timeout failure.
+pub const STATUS_TIMEOUT: &str = "TIMEOUT";
+
 /// Guest exit code indicating normal termination in `ExecutionReport::exit_code`.
 pub const GUEST_EXIT_SUCCESS: u64 = 0;
+
+/// Zero cycle count placeholder for failed or empty traces.
+pub const ZERO_CYCLES: u64 = 0;
+
+/// Zero shard count placeholder for failed or empty traces.
+pub const ZERO_SHARDS: u32 = 0;
+
+/// Increment added to full shard count when a partial trailing shard is present.
+pub const PARTIAL_SHARD_INCREMENT: u64 = 1;
+
+/// Zero journal byte length placeholder for failed runs that produced no public journal.
+pub const ZERO_JOURNAL_BYTES: usize = 0;
 
 /// Environment variable overriding the compiled unpatched SP1 guest ELF path.
 pub const ENV_ELF_UNPATCHED: &str = "SP1_ELF_UNPATCHED";

@@ -103,4 +103,88 @@ mod tests {
             PathBuf::from("/tmp/custom_fixture.json")
         );
     }
+
+    #[test]
+    fn resolves_canonical_paths_across_all_five_workloads() {
+        let cases = [
+            (
+                [
+                    "--workload",
+                    "w1",
+                    "--batch-n",
+                    "4",
+                    "--candidates",
+                    "4",
+                    "--policy",
+                    "p1",
+                ],
+                SnarkSystem::Groth16,
+                "evm-profiler/proofs/sp1_w1_n4_k4_p1_groth16.json",
+            ),
+            (
+                [
+                    "--workload",
+                    "w3",
+                    "--batch-n",
+                    "16",
+                    "--allowlist-size",
+                    "64",
+                    "--policy",
+                    "p2",
+                ],
+                SnarkSystem::Plonk,
+                "evm-profiler/proofs/sp1_w3_n16_m64_p2_plonk.json",
+            ),
+            (
+                [
+                    "--workload",
+                    "w4a",
+                    "--batch-n",
+                    "8",
+                    "--depth",
+                    "8",
+                    "--policy",
+                    "p2",
+                ],
+                SnarkSystem::Groth16,
+                "evm-profiler/proofs/sp1_w4_sha256_n8_d8_p2_groth16.json",
+            ),
+            (
+                [
+                    "--workload",
+                    "w4b",
+                    "--batch-n",
+                    "8",
+                    "--depth",
+                    "8",
+                    "--policy",
+                    "p2-keccak",
+                ],
+                SnarkSystem::Plonk,
+                "evm-profiler/proofs/sp1_w4_keccak256_n8_d8_p2k_plonk.json",
+            ),
+            (
+                [
+                    "--workload",
+                    "w5",
+                    "--batch-n",
+                    "2",
+                    "--limb-bits",
+                    "256",
+                    "--policy",
+                    "p2",
+                ],
+                SnarkSystem::Groth16,
+                "evm-profiler/proofs/sp1_w5_n2_l256_p2_groth16.json",
+            ),
+        ];
+
+        for (flags, system, expected_path) in cases {
+            let args = RunnerCliArgs::parse_from_iter(flags).expect("CLI args should parse");
+            assert_eq!(
+                resolve_proof_fixture_path(&args, system),
+                PathBuf::from(expected_path)
+            );
+        }
+    }
 }

@@ -14,7 +14,8 @@ use workloads_core::{execute_workload, WorkloadPayload};
 
 use crate::constants::{
     CYCLE_TRACKER_PREDICATE_LABEL, GUEST_EXIT_SUCCESS, MILLISECONDS_PER_SECOND, NO_PROOF_BYTES,
-    STATUS_OK, UNMEASURED_PEAK_RSS_MB, UNMEASURED_TIME_MS, VM_NAME,
+    PARTIAL_SHARD_INCREMENT, STATUS_OK, UNMEASURED_PEAK_RSS_MB, UNMEASURED_TIME_MS, VM_NAME,
+    ZERO_CYCLES, ZERO_SHARDS,
 };
 
 /// Raw metrics extracted from a single SP1 `ExecOnly` run.
@@ -48,18 +49,18 @@ pub fn compute_shard_metrics(
     cycles_user: u64,
     shard_height_limit: u64,
 ) -> Result<(u32, u64), String> {
-    if shard_height_limit == 0 {
+    if shard_height_limit == ZERO_CYCLES {
         return Err("SP1 shard height threshold must be non-zero".to_string());
     }
-    if cycles_user == 0 {
-        return Ok((0, 0));
+    if cycles_user == ZERO_CYCLES {
+        return Ok((ZERO_SHARDS, ZERO_CYCLES));
     }
 
     let full_shards = cycles_user / shard_height_limit;
     let remainder = cycles_user % shard_height_limit;
 
-    let (total_shards, trailing_padded) = if remainder == 0 {
-        (full_shards, 0)
+    let (total_shards, trailing_padded) = if remainder == ZERO_CYCLES {
+        (full_shards, ZERO_CYCLES)
     } else {
         let padded_remainder = remainder
             .checked_next_power_of_two()
@@ -67,7 +68,7 @@ pub fn compute_shard_metrics(
             .min(shard_height_limit);
         (
             full_shards
-                .checked_add(1)
+                .checked_add(PARTIAL_SHARD_INCREMENT)
                 .ok_or_else(|| "SP1 shard count overflowed u64".to_string())?,
             padded_remainder,
         )
