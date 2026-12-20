@@ -104,7 +104,8 @@ zkvm-test-2/
 │   └── benchmark_matrix.json         # Declarative seed, presets, & W1-W5 parameter sweeps
 ├── documentation/
 │   ├── context.pdf                   # Complete Test Run #2 Experimental Design Blueprint
-│   └── ARCHITECTURE_AND_METHODOLOGY.md # Engineering hardenings & AEC reproducibility notes
+│   ├── ARCHITECTURE_AND_METHODOLOGY.md # Engineering hardenings & AEC reproducibility notes
+│   └── SP1_V6_ISA_METHODOLOGY_NOTE.md  # SP1 v6 (RV64IM/KoalaBear) vs. RV32IM blueprint note
 ├── crates/
 │   ├── workloads-core/               # 1. SHARED WORKLOAD CRATE (#![no_std] + alloc)
 │   │   └── src/
@@ -133,6 +134,11 @@ zkvm-test-2/
 │   │   └── GasProfiler.t.sol         # Decomposes G_data (EIP-2028) vs G_exec
 │   └── proofs/                       # Serialized BN254 Groth16 / PLONK proof fixtures
 └── scripts/                          # 5. AUTOMATED BENCHMARK & PLOTTING SCRIPTS
+    ├── 01_generate_inputs.sh         # Deterministic ChaCha20 input vector generator
+    ├── 05_plot_figures.py            # Publication figure CLI (Graphs 1-6, figures4papers style)
+    ├── requirements.txt              # Python plotting dependencies (matplotlib, numpy, pandas)
+    ├── plotting/                     # Modular style, CSV loader, demo generator & Graphs 1-6
+    └── tests/                        # Automated plotting unit & CLI rendering tests
 ```
 
 ---
@@ -180,29 +186,108 @@ $$
 
 ---
 
-## 7. Quickstart & Verification Commands
+## 7. Quickstart, Usage & Verification Commands
 
 ### Prerequisites
-- **Rust**: `stable` (`cargo`, `rustc`)
+- **Rust**: `stable` (`cargo`, `rustc`, `rustfmt`, `clippy`)
+- **Protobuf Compiler (`protoc`)**: Required by `sp1-prover-types` (`brew install protobuf` on macOS, or `sudo apt-get install -y protobuf-compiler` on Linux)
 - **Foundry**: `v1.9.0+` (`forge`, `anvil`, `cast` installed in `~/.foundry/bin`)
+- **Python**: `3.11+` (for publication figure generation via `scripts/05_plot_figures.py`)
+- **SP1 Toolchain** *(only required to compile guest ELFs for live SP1 runs)*: `sp1up` (`cargo prove`)
 
 ### Run All Unit Tests & EVM Gas Profiler Smoke Tests
 ```bash
-# Run both Rust workload unit tests (W1-W5 completeness + soundness) and Foundry EVM gas tests
+# Run workspace checks, all 10 isolated guest checks, Rust unit/integration tests, and Foundry EVM tests
 make smoke
 ```
 
-### Individual Commands
+### Individual Verification Commands
 ```bash
-# 1. Verify Rust workspace compilation & formatting
+# 1. Verify Rust workspace formatting, compilation, and pedantic Clippy
 make check
 
-# 2. Run W1-W5 completeness & negative soundness tests in workloads-core
+# 2. Verify all 10 isolated zkVM guest crates (unpatched & precompiled)
+make check-guests
+
+# 3. Run all Rust unit & CLI integration tests (workloads-core, bench-common, input-generator, sp1-runner)
 cargo test --workspace
 
-# 3. Generate & verify deterministic input vectors in data/
+# 4. Generate & self-verify deterministic input vectors in data/
 make generate-inputs
+# Or generate only the fast smoke preset:
+SUITE=smoke ./scripts/01_generate_inputs.sh
 
-# 4. Run Foundry EVM settlement & EIP-2028 P1 vs P2 gas decomposition tests
-cd evm-profiler && ~/.foundry/bin/forge test -vv
+# 5. Run Foundry EVM settlement & EIP-2028 P1 vs P2 gas decomposition tests
+make evm-test
 ```
+
+### Running `sp1-runner` (Stages A, B & C)
+Compile the isolated SP1 guest ELFs once (`sp1up` installed), or point to prebuilt ELFs via `SP1_ELF_UNPATCHED` / `SP1_ELF_PRECOMPILED`:
+```bash
+# Compile unpatched (pure RISC-V ALU) and precompile-accelerated SP1 guests
+(cd runners/sp1-runner/guest-unpatched && cargo prove build --release)
+(cd runners/sp1-runner/guest-precompiled && cargo prove build --release)
+
+# Stage A (ExecOnly): isolate C_user, C_predicate, C_padded, shards & T_exec
+cargo run --release -p sp1-runner -- \
+  --workload w4a --batch-n 8 --depth 8 --policy p2 --mode exec --precompiles false \
+  --output-csv results/sp1_exec.csv --output-json results/sp1_w4a_unpatched.json
+
+# Compare against precompile-accelerated guest (--precompiles true)
+cargo run --release -p sp1-runner -- \
+  --workload w4a --batch-n 8 --depth 8 --policy p2 --mode exec --precompiles true \
+  --output-csv results/sp1_exec.csv
+
+# Stage B (CoreProve): local CPU FRI-STARK proving, verification & proof size
+cargo run --release -p sp1-runner -- \
+  --workload w2 --batch-n 16 --bits 32 --policy p2 --mode core \
+  --output-csv results/offchain_metrics_m1_tr2.csv
+
+# Stage C (SnarkWrapGroth16 / SnarkWrapPlonk): wrap & export Foundry EvmProofFixture to evm-profiler/proofs/
+SP1_PROVER=network SP1_PRIVATE_KEY="$SP1_PRIVATE_KEY" \
+cargo run --release -p sp1-runner -- \
+  --workload w2 --batch-n 64 --bits 32 --policy p2 --mode groth16 \
+  --output-csv results/sp1_wrap.csv
+```
+*(Supported `SP1_PROVER` backends for Stage C: `network`, `hosted`, `cpu`, and `mock`. Network mode accepts either `NETWORK_PRIVATE_KEY` or `SP1_PRIVATE_KEY`.)*
+
+### Generating Publication Figures (`scripts/05_plot_figures.py`)
+The plotting layer implements the `ChenLiu-1996/figures4papers` house style (vector PDF + 300-DPI PNG, frameless legends, print-safe bar hatches/edges) for **Graphs 1–6**:
+```bash
+# 1. Create a local virtual environment and install plotting dependencies
+python3 -m venv .venv
+.venv/bin/pip install -r scripts/requirements.txt
+
+# 2. Run automated plotting unit & end-to-end rendering tests
+.venv/bin/python -m unittest discover -s scripts/tests -v
+
+# 3. Preview all 6 graphs on analytical synthetic data (Equations 5-7) -> results/figures/
+.venv/bin/python scripts/05_plot_figures.py --demo --out-dir results/figures --formats pdf png
+
+# 4. Render from real benchmark CSV outputs (works with a single VM or all 5 VMs;
+#    Stage A `ExecOnly` rows with prove_ms=0 are automatically excluded from Stage B `T_core` panels)
+.venv/bin/python scripts/05_plot_figures.py \
+  --offchain-csv results/offchain_metrics_m1_tr2.csv \
+  --evm-csv results/evm_gas_metrics_tr2.csv \
+  --out-dir results/figures --formats pdf png --graphs all
+
+# 5. Slice specific graphs/workloads/hash algorithms without editing Python code
+.venv/bin/python scripts/05_plot_figures.py \
+  --offchain-csv results/offchain_metrics_m1_tr2.csv \
+  --graphs 3 4 5 6 \
+  --workload W2 \
+  --range-batch-n 16 \
+  --w4-hash-alg sha256 \
+  --out-dir results/figures --formats pdf png
+```
+
+**Supported `05_plot_figures.py` CLI Flags:**
+- `--offchain-csv <PATH...>`: One or more CSVs matching [`RunMetrics::CSV_HEADER`](./crates/bench-common/src/metrics.rs) (feeds Graphs 3–6).
+- `--evm-csv <PATH...>`: One or more EVM gas CSVs with columns `vm,proving_system,workload,batch_n,policy,gas_data,gas_exec,gas_total,gas_amort` (feeds Graphs 1–2).
+- `--graphs <all | 1..6>`: Render all six figures or any subset (e.g., `--graphs 3 5`).
+- `--workload <W1..W5>`: Target workload for Graphs 3 & 5 batch sweeps (default: `W2`).
+- `--range-batch-n <N>`: Batch size $`n`$ for Graph 4 bit-width sensitivity (default: `16`).
+- `--w4-hash-alg <all | sha256 | keccak256>`: Filter Graph 6's $`W_4`$ panel to SHA-256 ($`W_{4a}`$), Keccak-256 ($`W_{4b}`$), or both (default: `all`).
+- `--formats <pdf png svg ...>`: Vector/raster output formats (default: `pdf png` at 300 DPI).
+- `--out-dir <DIR>`: Destination directory (default: `results/figures`).
+- `--demo`: Synthesizes deterministic preview data following Equations 5–7 so you can verify layouts without hardware CSVs.
