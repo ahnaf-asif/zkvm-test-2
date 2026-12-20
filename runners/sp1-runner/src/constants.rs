@@ -45,6 +45,36 @@ pub const GUEST_PRECOMPILED_DIR: &str = "guest-precompiled";
 /// Compiled binary name of the precompiled SP1 guest crate.
 pub const GUEST_PRECOMPILED_BIN: &str = "sp1-guest-precompiled";
 
+/// Environment variable selecting the SP1 prover backend (`cpu`, `network`, `hosted`, `mock`).
+pub const ENV_SP1_PROVER: &str = "SP1_PROVER";
+
+/// `SP1_PROVER` value selecting the Succinct Prover Network backend.
+pub const SP1_PROVER_NETWORK: &str = "network";
+
+/// `SP1_PROVER` value selecting a hosted Succinct Prover Network cluster.
+pub const SP1_PROVER_HOSTED: &str = "hosted";
+
+/// `SP1_PROVER` value selecting local CPU proving/wrapping.
+pub const SP1_PROVER_CPU: &str = "cpu";
+
+/// `SP1_PROVER` value selecting SP1's mock prover for dry-run verification.
+pub const SP1_PROVER_MOCK: &str = "mock";
+
+/// Primary environment variable holding the Succinct Network signer private key (`sp1-sdk` v6).
+pub const ENV_NETWORK_PRIVATE_KEY: &str = "NETWORK_PRIVATE_KEY";
+
+/// Fallback environment variable from `.env.example` holding the Succinct Network private key.
+pub const ENV_SP1_PRIVATE_KEY: &str = "SP1_PRIVATE_KEY";
+
+/// Canonical proving-system identifier for BN254 Groth16 fixtures.
+pub const PROVING_SYSTEM_GROTH16: &str = "groth16";
+
+/// Canonical proving-system identifier for BN254 PLONK fixtures.
+pub const PROVING_SYSTEM_PLONK: &str = "plonk";
+
+/// File extension for serialized Foundry `EvmProofFixture` JSON artifacts.
+pub const PROOF_FIXTURE_EXTENSION: &str = "json";
+
 /// Conversion factor from seconds to milliseconds for wall-clock timing metrics.
 pub const MILLISECONDS_PER_SECOND: f64 = 1_000.0;
 

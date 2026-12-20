@@ -1,7 +1,9 @@
 mod constants;
 mod elf;
 mod exec;
+mod fixture;
 mod prove;
+mod wrap;
 
 use std::process::ExitCode;
 
@@ -35,10 +37,8 @@ async fn run() -> Result<(), String> {
             prove::run_core_prove(&args, guest_elf, &payload).await?
         }
         ProvingMode::SnarkWrapGroth16 | ProvingMode::SnarkWrapPlonk => {
-            return Err(
-                "SNARK wrapping modes are not yet implemented for sp1-runner (tracked in Issue #2.4 / #12)"
-                    .to_string(),
-            );
+            let guest_elf = elf::load_guest_elf(args.precompiles_enabled)?;
+            wrap::run_snark_wrap(&args, guest_elf, &payload).await?
         }
     };
 
