@@ -10,6 +10,7 @@ import pandas as pd
 from .constants import (
     EVM_REQUIRED_COLUMNS,
     MIB_PER_GIB,
+    MODE_CORE_PROVE,
     MS_PER_SECOND,
     OFFCHAIN_REQUIRED_COLUMNS,
     OOM_STATUS_VALUES,
@@ -120,6 +121,16 @@ def filter_ok_rows(df: pd.DataFrame) -> pd.DataFrame:
 def filter_oom_rows(df: pd.DataFrame) -> pd.DataFrame:
     """Returns rows that hit an Out-Of-Memory or timeout ceiling."""
     return df[df["status"].isin(OOM_STATUS_VALUES)].copy()
+
+
+def filter_core_prove_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Filters to Stage B (`CoreProve`) rows with `prove_s > 0`, preventing Stage A `ExecOnly`
+    zeros from diluting proving-time averages when both modes share one CSV."""
+    mode_norm = df["mode"].astype(str).str.strip().str.lower()
+    core = df[(mode_norm == MODE_CORE_PROVE.lower()) & (df["prove_s"] > 0.0)].copy()
+    if not core.empty:
+        return core
+    return df[df["prove_s"] > 0.0].copy()
 
 
 def aggregate_mean_std(

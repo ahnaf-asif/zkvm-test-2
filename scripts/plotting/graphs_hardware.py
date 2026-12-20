@@ -22,10 +22,12 @@ from .constants import (
     COMPACT_AXES_LINEWIDTH,
     COMPACT_FONT_SIZE,
     DASHED_LINE_WIDTH,
+    DEFAULT_BATCH_WORKLOAD,
     DEFAULT_COLORS,
     DEFAULT_W2_BIT_WIDTH,
     GRAPH_FILENAMES,
     GRID_ALPHA,
+    HASH_ALG_ALL,
     M1_RAM_CEILING_GB,
     OOM_MARKER_SIZE,
     PALETTE,
@@ -38,6 +40,7 @@ from .constants import (
 )
 from .data_loader import (
     aggregate_mean_std,
+    filter_core_prove_rows,
     filter_ok_rows,
     filter_oom_rows,
     ordered_present_vms,
@@ -70,7 +73,7 @@ def plot_graph_5_ram_ceiling(
     offchain_df: pd.DataFrame,
     out_dir: Path,
     formats: Sequence[str],
-    workload: str = "W2",
+    workload: str = DEFAULT_BATCH_WORKLOAD,
 ) -> list[Path]:
     """Graph 5: Peak Physical RAM (M_peak in GB) vs. Batch Size n against 8 GB M1 limit."""
     apply_publication_style(
@@ -79,8 +82,9 @@ def plot_graph_5_ram_ceiling(
     fig, axes = create_subplots(1, 1, figsize=SINGLE_PANEL_FIGSIZE)
     ax = axes[0]
 
-    scoped = offchain_df[offchain_df["workload"] == workload].copy()
-    if workload == "W2":
+    target_workload = workload.strip().upper()
+    scoped = offchain_df[offchain_df["workload"] == target_workload].copy()
+    if target_workload == "W2":
         default_width = scoped[scoped["param_value"] == DEFAULT_W2_BIT_WIDTH]
         if not default_width.empty:
             scoped = default_width.copy()
@@ -88,6 +92,9 @@ def plot_graph_5_ram_ceiling(
         scoped = offchain_df.copy()
 
     ok_rows = filter_ok_rows(scoped)
+    core_ok = filter_core_prove_rows(ok_rows)
+    if not core_ok.empty:
+        ok_rows = core_ok
     ok_rows = ok_rows[ok_rows["peak_rss_gb"] > 0.0]
     oom_rows = filter_oom_rows(scoped)
 
@@ -169,6 +176,7 @@ def plot_graph_6_precompile_vs_bigint(
     offchain_df: pd.DataFrame,
     out_dir: Path,
     formats: Sequence[str],
+    w4_hash_alg: str = HASH_ALG_ALL,
 ) -> list[Path]:
     """Graph 6: Grouped comparison of W4 Precompile Acceleration vs. W5 BigInt Wall."""
     apply_publication_style(
@@ -177,11 +185,14 @@ def plot_graph_6_precompile_vs_bigint(
     fig, axes = create_subplots(1, 2, figsize=WIDE_BAR_FIGSIZE)
     ax_w4, ax_w5 = axes[0], axes[1]
 
-    ok = filter_ok_rows(offchain_df)
-    w4 = ok[ok["workload"] == "W4"].copy()
-    w5 = ok[ok["workload"] == "W5"].copy()
+    core_ok = filter_core_prove_rows(filter_ok_rows(offchain_df))
+    w4 = core_ok[core_ok["workload"] == "W4"].copy()
+    normalized_alg = w4_hash_alg.strip().lower()
+    if normalized_alg != HASH_ALG_ALL:
+        w4 = w4[w4["hash_alg"].astype(str).str.strip().str.lower() == normalized_alg]
+    w5 = core_ok[core_ok["workload"] == "W5"].copy()
     if w4.empty and w5.empty:
-        raise ValueError("Graph 6 requires OK rows for W4 and/or W5")
+        raise ValueError("Graph 6 requires CoreProve OK rows for W4 and/or W5")
 
     vms = ordered_present_vms(pd.concat([w4, w5], ignore_index=True))
     colors = [_vm_visuals(vm, i)[0] for i, vm in enumerate(vms)]

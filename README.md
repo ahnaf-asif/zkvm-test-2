@@ -264,9 +264,30 @@ python3 -m venv .venv
 # 3. Preview all 6 graphs on analytical synthetic data (Equations 5-7) -> results/figures/
 .venv/bin/python scripts/05_plot_figures.py --demo --out-dir results/figures --formats pdf png
 
-# 4. Render from real benchmark CSV outputs (works with a single VM or all 5 VMs)
+# 4. Render from real benchmark CSV outputs (works with a single VM or all 5 VMs;
+#    Stage A `ExecOnly` rows with prove_ms=0 are automatically excluded from Stage B `T_core` panels)
 .venv/bin/python scripts/05_plot_figures.py \
   --offchain-csv results/offchain_metrics_m1_tr2.csv \
   --evm-csv results/evm_gas_metrics_tr2.csv \
   --out-dir results/figures --formats pdf png --graphs all
+
+# 5. Slice specific graphs/workloads/hash algorithms without editing Python code
+.venv/bin/python scripts/05_plot_figures.py \
+  --offchain-csv results/offchain_metrics_m1_tr2.csv \
+  --graphs 3 4 5 6 \
+  --workload W2 \
+  --range-batch-n 16 \
+  --w4-hash-alg sha256 \
+  --out-dir results/figures --formats pdf png
 ```
+
+**Supported `05_plot_figures.py` CLI Flags:**
+- `--offchain-csv <PATH...>`: One or more CSVs matching [`RunMetrics::CSV_HEADER`](./crates/bench-common/src/metrics.rs) (feeds Graphs 3–6).
+- `--evm-csv <PATH...>`: One or more EVM gas CSVs with columns `vm,proving_system,workload,batch_n,policy,gas_data,gas_exec,gas_total,gas_amort` (feeds Graphs 1–2).
+- `--graphs <all | 1..6>`: Render all six figures or any subset (e.g., `--graphs 3 5`).
+- `--workload <W1..W5>`: Target workload for Graphs 3 & 5 batch sweeps (default: `W2`).
+- `--range-batch-n <N>`: Batch size $`n`$ for Graph 4 bit-width sensitivity (default: `16`).
+- `--w4-hash-alg <all | sha256 | keccak256>`: Filter Graph 6's $`W_4`$ panel to SHA-256 ($`W_{4a}`$), Keccak-256 ($`W_{4b}`$), or both (default: `all`).
+- `--formats <pdf png svg ...>`: Vector/raster output formats (default: `pdf png` at 300 DPI).
+- `--out-dir <DIR>`: Destination directory (default: `results/figures`).
+- `--demo`: Synthesizes deterministic preview data following Equations 5–7 so you can verify layouts without hardware CSVs.

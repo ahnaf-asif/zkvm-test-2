@@ -19,7 +19,9 @@ from .constants import (
     COMPACT_AXES_LINEWIDTH,
     COMPACT_FONT_SIZE,
     DASHED_LINE_WIDTH,
+    DEFAULT_BATCH_WORKLOAD,
     DEFAULT_COLORS,
+    DEFAULT_RANGE_BATCH_N,
     DEFAULT_W2_BIT_WIDTH,
     DUAL_PANEL_FIGSIZE,
     GRAPH_FILENAMES,
@@ -30,7 +32,12 @@ from .constants import (
     VM_DISPLAY_NAMES,
     VM_MARKERS,
 )
-from .data_loader import aggregate_mean_std, filter_ok_rows, ordered_present_vms
+from .data_loader import (
+    aggregate_mean_std,
+    filter_core_prove_rows,
+    filter_ok_rows,
+    ordered_present_vms,
+)
 from .style import (
     FigureStyle,
     apply_publication_style,
@@ -41,7 +48,6 @@ from .style import (
 )
 
 CYCLES_KILO_DIVISOR: float = 1_000.0
-DEFAULT_RANGE_SWEEP_BATCH_N: int = 16
 LINEAR_REF_START_BIT_WIDTH: int = 8
 SHARD_STEP_MARKER_SIZE: float = 11.0
 
@@ -57,7 +63,7 @@ def plot_graph_3_prover_latency(
     offchain_df: pd.DataFrame,
     out_dir: Path,
     formats: Sequence[str],
-    workload: str = "W2",
+    workload: str = DEFAULT_BATCH_WORKLOAD,
 ) -> list[Path]:
     """Graph 3: Off-Chain Core Prover Latency T_core & Shard Step-Functions vs. n."""
     apply_publication_style(
@@ -66,16 +72,17 @@ def plot_graph_3_prover_latency(
     fig, axes = create_subplots(1, 1, figsize=SINGLE_PANEL_FIGSIZE)
     ax = axes[0]
 
-    ok = filter_ok_rows(offchain_df)
-    subset = ok[(ok["workload"] == workload) & (ok["prove_s"] > 0.0)].copy()
-    if workload == "W2":
+    core_ok = filter_core_prove_rows(filter_ok_rows(offchain_df))
+    target_workload = workload.strip().upper()
+    subset = core_ok[core_ok["workload"] == target_workload].copy()
+    if target_workload == "W2":
         default_width = subset[subset["param_value"] == DEFAULT_W2_BIT_WIDTH]
         if not default_width.empty:
             subset = default_width.copy()
     if subset.empty:
-        subset = ok[ok["prove_s"] > 0.0].copy()
+        subset = core_ok.copy()
     if subset.empty:
-        raise ValueError("Graph 3 requires at least one OK row with prove_ms > 0")
+        raise ValueError("Graph 3 requires at least one CoreProve OK row with prove_ms > 0")
 
     agg = aggregate_mean_std(subset, group_cols=("vm", "batch_n"), value_col="prove_s")
     shard_agg = (
@@ -143,7 +150,7 @@ def plot_graph_4_bit_width_sensitivity(
     offchain_df: pd.DataFrame,
     out_dir: Path,
     formats: Sequence[str],
-    batch_n: int = DEFAULT_RANGE_SWEEP_BATCH_N,
+    batch_n: int = DEFAULT_RANGE_BATCH_N,
 ) -> list[Path]:
     """Graph 4: Range Bit-Width Sensitivity (Cycles & Prover Time vs. b)."""
     apply_publication_style(
@@ -168,8 +175,9 @@ def plot_graph_4_bit_width_sensitivity(
     cyc_agg = aggregate_mean_std(
         range_rows, group_cols=("vm", "param_value"), value_col="cycles_user"
     )
+    core_range_rows = filter_core_prove_rows(range_rows)
     time_agg = aggregate_mean_std(
-        range_rows, group_cols=("vm", "param_value"), value_col="prove_s"
+        core_range_rows, group_cols=("vm", "param_value"), value_col="prove_s"
     )
 
     present_bits = sorted({int(v) for v in cyc_agg["param_value"].dropna().unique()})

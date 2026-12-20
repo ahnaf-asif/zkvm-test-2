@@ -27,8 +27,12 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from plotting.constants import (  # noqa: E402
     ALL_GRAPH_IDS,
+    DEFAULT_BATCH_WORKLOAD,
     DEFAULT_EXPORT_FORMATS,
     DEFAULT_OUT_DIR,
+    DEFAULT_RANGE_BATCH_N,
+    HASH_ALG_ALL,
+    SUPPORTED_W4_HASH_ALGS,
 )
 from plotting.data_loader import load_evm_csv, load_offchain_csv  # noqa: E402
 from plotting.demo_data import (  # noqa: E402
@@ -91,6 +95,23 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         nargs="+",
         default=["all"],
         help="Graph IDs to render: 'all' or subset of 1 2 3 4 5 6.",
+    )
+    parser.add_argument(
+        "--workload",
+        default=DEFAULT_BATCH_WORKLOAD,
+        help=f"Target workload for Graphs 3 & 5 batch sweeps (default: {DEFAULT_BATCH_WORKLOAD}).",
+    )
+    parser.add_argument(
+        "--range-batch-n",
+        type=int,
+        default=DEFAULT_RANGE_BATCH_N,
+        help=f"Batch size n for Graph 4 bit-width sweep (default: {DEFAULT_RANGE_BATCH_N}).",
+    )
+    parser.add_argument(
+        "--w4-hash-alg",
+        choices=list(SUPPORTED_W4_HASH_ALGS),
+        default=HASH_ALG_ALL,
+        help="Filter Graph 6 W4 bars by hash algorithm: all, sha256, or keccak256 (default: all).",
     )
     parser.add_argument(
         "--demo",
@@ -158,16 +179,31 @@ def render_requested_graphs(args: argparse.Namespace) -> list[Path]:
         elif gid == 2 and evm_df is not None:
             saved.extend(plot_graph_2_amortized_gas(evm_df, args.out_dir, args.formats))
         elif gid == 3 and offchain_df is not None:
-            saved.extend(plot_graph_3_prover_latency(offchain_df, args.out_dir, args.formats))
+            saved.extend(
+                plot_graph_3_prover_latency(
+                    offchain_df, args.out_dir, args.formats, workload=args.workload
+                )
+            )
         elif gid == 4 and offchain_df is not None:
             saved.extend(
-                plot_graph_4_bit_width_sensitivity(offchain_df, args.out_dir, args.formats)
+                plot_graph_4_bit_width_sensitivity(
+                    offchain_df, args.out_dir, args.formats, batch_n=args.range_batch_n
+                )
             )
         elif gid == 5 and offchain_df is not None:
-            saved.extend(plot_graph_5_ram_ceiling(offchain_df, args.out_dir, args.formats))
+            saved.extend(
+                plot_graph_5_ram_ceiling(
+                    offchain_df, args.out_dir, args.formats, workload=args.workload
+                )
+            )
         elif gid == 6 and offchain_df is not None:
             saved.extend(
-                plot_graph_6_precompile_vs_bigint(offchain_df, args.out_dir, args.formats)
+                plot_graph_6_precompile_vs_bigint(
+                    offchain_df,
+                    args.out_dir,
+                    args.formats,
+                    w4_hash_alg=args.w4_hash_alg,
+                )
             )
     return saved
 

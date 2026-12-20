@@ -15,6 +15,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from plotting.constants import ALL_GRAPH_IDS, GRAPH_FILENAMES  # noqa: E402
 from plotting.data_loader import (  # noqa: E402
     aggregate_mean_std,
+    filter_core_prove_rows,
     filter_ok_rows,
     filter_oom_rows,
     load_evm_csv,
@@ -145,6 +146,53 @@ class TestPlottingLayer(unittest.TestCase):
                     expected = out_dir / f"{GRAPH_FILENAMES[gid]}.{ext}"
                     self.assertTrue(expected.exists(), f"Missing {expected}")
                     self.assertGreater(expected.stat().st_size, 0)
+
+    def test_mixed_exec_only_zeros_do_not_dilute_core_prove_metrics(self) -> None:
+        core_df = generate_demo_offchain_df()
+        exec_copy = core_df[core_df["status"] == "OK"].copy()
+        exec_copy["mode"] = "ExecOnly"
+        exec_copy["prove_ms"] = 0.0
+        exec_copy["prove_s"] = 0.0
+
+        import pandas as pd
+
+        mixed = pd.concat([core_df, exec_copy], ignore_index=True)
+        filtered = filter_core_prove_rows(filter_ok_rows(mixed))
+        expected_core = filter_core_prove_rows(filter_ok_rows(core_df))
+        self.assertEqual(len(filtered), len(expected_core))
+        self.assertTrue((filtered["prove_s"] > 0.0).all())
+
+    def test_cli_filter_flags_render_selected_subset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(CLI_SCRIPT),
+                    "--demo",
+                    "--graphs",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "--workload",
+                    "W2",
+                    "--range-batch-n",
+                    "16",
+                    "--w4-hash-alg",
+                    "sha256",
+                    "--out-dir",
+                    str(out_dir),
+                    "--formats",
+                    "png",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, f"CLI failed:\n{result.stderr}")
+            for gid in (3, 4, 5, 6):
+                self.assertTrue((out_dir / f"{GRAPH_FILENAMES[gid]}.png").exists())
 
 
 if __name__ == "__main__":

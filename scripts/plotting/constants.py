@@ -180,6 +180,11 @@ STATUS_OK: str = "OK"
 STATUS_OOM: str = "OOM"
 STATUS_OOM_OR_TIMEOUT: str = "OOM_OR_TIMEOUT"
 OOM_STATUS_VALUES: frozenset[str] = frozenset({STATUS_OOM, STATUS_OOM_OR_TIMEOUT})
+MODE_CORE_PROVE: str = "CoreProve"
+DEFAULT_BATCH_WORKLOAD: str = "W2"
+DEFAULT_RANGE_BATCH_N: int = 16
+HASH_ALG_ALL: str = "all"
+SUPPORTED_W4_HASH_ALGS: tuple[str, ...] = ("all", "sha256", "keccak256")
 
 # ---------------------------------------------------------------------------
 # Experimental domain constants (documentation/context.pdf)
